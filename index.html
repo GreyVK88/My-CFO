@@ -146,8 +146,32 @@ body.priv :is(.tx img,.mg img,#lbi){filter:blur(14px)}
 .rchk{display:flex;gap:8px;padding:8px 0;align-items:center}.rchk input{accent-color:var(--gd)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<style id="lkcss">
+html.lk body>*:not(#lk),html.priv body>*:not(#lk){visibility:hidden}
+#lk{display:none;position:fixed;inset:0;z-index:99999;background:var(--bg);color:var(--tx);flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));text-align:center}
+html.lk #lk{display:flex}
+html.priv:not(.lk) #lk{display:flex}
+html.priv:not(.lk) #lk .kp,html.priv:not(.lk) #lk .dots,html.priv:not(.lk) #lk .lkm,html.priv:not(.lk) #lk .lkl{visibility:hidden}
+#lk h2{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:30px;margin:0;color:var(--gd)}
+#lk .lkm{min-height:20px;color:var(--dm);font-size:13px;max-width:290px}
+#lk .lkm.er{color:var(--ov)}
+#lk .dots{display:flex;gap:14px;margin:4px 0 6px}
+#lk .dots i{width:13px;height:13px;border-radius:50%;border:1.5px solid var(--gd);display:block}
+#lk .dots i.on{background:var(--gd)}
+#lk .kp{display:grid;grid-template-columns:repeat(3,74px);gap:14px}
+#lk .kp button{height:74px;border-radius:50%;border:1px solid var(--bd);background:var(--s);font:500 26px Jost,sans-serif;color:var(--tx);cursor:pointer;-webkit-tap-highlight-color:transparent}
+#lk .kp button:active{background:var(--gl)}
+#lk .kp button.ph{visibility:hidden}
+#lk .kp button.sm{font-size:15px}
+#lk .lkl{background:none;border:0;color:var(--dm);font-size:13px;text-decoration:underline;cursor:pointer;padding:8px}
+#lk.shake .dots{animation:lks .35s}
+@keyframes lks{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@media(prefers-reduced-motion:reduce){#lk.shake .dots{animation:none}}
+</style>
+<script>try{if(JSON.parse(localStorage.getItem('cfo-lock-v1')).h)document.documentElement.className+=' lk'}catch(e){}</script>
 </head>
 <body>
+<div id="lk" role="dialog" aria-modal="true" aria-label="App locked"><h2 id="lkt">Locked</h2><div class="lkm" id="lkm"></div><div class="dots" id="lkd" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="kp" id="lkk"></div><button class="lkl" id="lkc" type="button" hidden>Cancel</button><button class="lkl" id="lkf" type="button" hidden>Forgot PIN?</button></div>
 <div class="aur"></div>
 <div class="wrap">
 <header>
@@ -186,6 +210,7 @@ body.priv :is(.tx img,.mg img,#lbi){filter:blur(14px)}
 <div class="tab" data-p="activity">
 <section class="panel"><h2>Ledger</h2><input id="sq" type="search" placeholder="Search notes, people, places, categories. Try: dining &gt;2000" aria-label="Search ledger"><div id="led"></div></section>
 <section class="panel" id="rv"><h2>Needs your review</h2><div id="rvl"></div></section>
+<section class="panel" id="lkp"><h2>App lock</h2><p class="lab" id="lks">Protect the app with a 6-digit PIN. It is asked when you open the app and after you leave it. This keeps people who pick up your phone out, but it does not encrypt your data. There is no PIN recovery: if you forget it you must erase this device's data and restore from a backup.</p><div class="tools" id="lkb"></div><div class="lab" style="margin-top:8px" id="lkn"></div></section>
 <section class="panel" id="bk"><h2>Backup &amp; restore</h2><p class="lab">Your entries and photos live only in this browser. Save a backup file, then restore it on any device. Restoring adds missing entries and never deletes what you have.</p><div class="tools"><button class="hbtn" id="bkb">Back up everything</button><label class="hbtn">Restore from backup<input type="file" id="rsf" accept=".json,application/json" hidden></label></div><div id="bkm" class="lab" style="margin-top:8px"></div></section>
 <section class="two">
 <div class="panel"><h2>Recurring entries</h2><div id="rec"></div></div>
@@ -531,6 +556,76 @@ document.addEventListener('click',function(e){var b=e.target.closest('button');i
  else if(b.id=='clr'){S.tx=S.tx.filter(function(t){return!t.s});save();render()}});
 document.addEventListener('change',function(e){var i=e.target;if(i.dataset&&i.dataset.c){S.b[i.dataset.c]=Math.max(0,parseFloat(i.value)||0);save();render();toast('Budget for '+i.dataset.c+' set to '+fmt(S.b[i.dataset.c])+'.','ok')}});
 $('dt').value=today();fillCats();applyRec();render();
+})();
+</script>
+<script>
+(function(){
+var LK='cfo-lock-v1',R=document.documentElement,pin='',mode='',tmp='',cb=null;
+var $=function(i){return document.getElementById(i)};
+var C=window.crypto,SB=C&&C.subtle;
+function load(){try{return JSON.parse(localStorage.getItem(LK))||{}}catch(e){return{}}}
+function store(o){try{localStorage.setItem(LK,JSON.stringify(o));return true}catch(e){return false}}
+function b64(a){var s='';new Uint8Array(a).forEach(function(c){s+=String.fromCharCode(c)});return btoa(s)}
+function ub(s){var r=atob(s),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a}
+function hash(p,salt){return SB.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveBits']).then(function(k){return SB.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:salt,iterations:150000},k,256)}).then(b64)}
+function same(a,b){if(a.length!=b.length)return false;var d=0;for(var i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d==0}
+function verify(p){var o=load();if(!o.h)return Promise.resolve(true);return hash(p,ub(o.s)).then(function(h){return same(h,o.h)})}
+function dots(){var d=$('lkd').children;for(var i=0;i<d.length;i++)d[i].className=i<pin.length?'on':''}
+function msg(t,er){var m=$('lkm');m.textContent=t||'';m.className='lkm'+(er?' er':'')}
+function wait(){var o=load();return o.u&&o.u>Date.now()?Math.ceil((o.u-Date.now())/1000):0}
+function fail(){var o=load();o.f=(o.f||0)+1;if(o.f>=5){var s=Math.min(900,30*Math.pow(2,Math.floor(o.f/5)-1));o.u=Date.now()+s*1000}store(o);var L=$('lk');L.classList.add('shake');setTimeout(function(){L.classList.remove('shake')},400)}
+function ok(){var o=load();o.f=0;o.u=0;store(o)}
+function show(m,title,sub,cancel){mode=m;pin='';dots();$('lkt').textContent=title;msg(sub);$('lkc').hidden=!cancel;$('lkf').hidden=(m!='unlock');R.classList.add('lk');R.classList.remove('priv')}
+function hide(){R.classList.remove('lk');R.classList.remove('priv');pin='';mode=''}
+function lockNow(){var o=load();if(!o.h)return;show('unlock','Locked','Enter your PIN',false)}
+function done(good){var f=cb;cb=null;if(f)f(good)}
+function entered(){
+ var p=pin;pin='';
+ if(mode=='unlock'||mode=='verify'){
+  var w=wait();if(w){msg('Too many tries. Wait '+w+' s.',1);dots();return}
+  verify(p).then(function(g){if(g){ok();if(mode=='unlock')hide();else{hide();done(true)}}else{fail();dots();var w2=wait();msg(w2?'Too many tries. Wait '+w2+' s.':'Wrong PIN. Try again.',1)}});return}
+ if(mode=='new'){tmp=p;mode='confirm';dots();$('lkt').textContent='Confirm PIN';msg('Enter the same PIN again');return}
+ if(mode=='confirm'){
+  if(p!==tmp){tmp='';mode='new';dots();$('lkt').textContent='New PIN';msg('PINs did not match. Start again.',1);return}
+  var salt=C.getRandomValues(new Uint8Array(16));
+  hash(p,salt).then(function(h){var o=load();o.h=h;o.s=b64(salt);o.f=0;o.u=0;if(o.a==null)o.a=60;if(store(o)){tmp='';hide();done(true)}else{msg('Could not save the PIN on this device.',1)}});return}
+}
+function key(k){
+ if(k=='x'){pin=pin.slice(0,-1);dots();return}
+ if(pin.length>=6||wait()&&(mode=='unlock'||mode=='verify'))return;
+ pin+=k;dots();if(pin.length==6)setTimeout(entered,120)}
+var kp=$('lkk');
+['1','2','3','4','5','6','7','8','9','','0','x'].forEach(function(k){var b=document.createElement('button');b.type='button';
+ if(k==''){b.className='ph';b.disabled=true;b.setAttribute('aria-hidden','true')}else{b.textContent=k=='x'?'⌫':k;b.setAttribute('aria-label',k=='x'?'Delete':k);if(k=='x')b.className='sm';b.onclick=function(){key(k)}}
+ kp.appendChild(b)});
+window.addEventListener('keydown',function(e){if(!R.classList.contains('lk'))return;if(/^\d$/.test(e.key))key(e.key);else if(e.key=='Backspace')key('x')});
+$('lkc').onclick=function(){hide();tmp='';done(false)};
+var fz=0;
+$('lkf').onclick=function(){
+ if(!fz){fz=1;msg('There is no PIN recovery. Tapping Forgot PIN again erases ALL data in this app on this device. Restore from your backup file afterwards.',1);setTimeout(function(){fz=0},8000);return}
+ try{localStorage.removeItem('cfo-ledger-v1');localStorage.removeItem(LK)}catch(e){}
+ try{indexedDB.deleteDatabase('cfo-photos')}catch(e){}
+ setTimeout(function(){location.reload()},400)};
+function ask(m,title,sub,fn){cb=fn;show(m,title,sub,true)}
+function render(){
+ var o=load(),b=$('lkb'),n=$('lkn');if(!b)return;b.innerHTML='';n.textContent='';
+ if(!SB){n.textContent='App lock needs a secure (https) page, such as the installed app. It is not available here.';return}
+ function btn(t,f){var x=document.createElement('button');x.className='hbtn';x.type='button';x.textContent=t;x.onclick=f;b.appendChild(x)}
+ if(!o.h){btn('Set a PIN',function(){ask('new','New PIN','Choose 6 digits',function(g){render();if(g)n.textContent='App lock is on.'})});return}
+ btn('Lock now',lockNow);
+ btn('Change PIN',function(){ask('verify','Current PIN','Enter your current PIN',function(g){if(g)ask('new','New PIN','Choose 6 digits',function(){render();n.textContent='PIN changed.'})})});
+ btn('Turn off',function(){ask('verify','Turn off lock','Enter your PIN to confirm',function(g){if(g){var q=load();delete q.h;delete q.s;store(q);render();n.textContent='App lock is off.'}})});
+ var s=document.createElement('select');s.className='hbtn';s.setAttribute('aria-label','Lock after leaving the app');[[0,'Lock immediately'],[60,'Lock after 1 min'],[300,'Lock after 5 min']].forEach(function(r){var op=document.createElement('option');op.value=r[0];op.textContent=r[1];if((o.a==null?60:o.a)==r[0])op.selected=true;s.appendChild(op)});
+ s.onchange=function(){var q=load();q.a=+s.value;store(q)};b.appendChild(s);
+ n.textContent='App lock is on.'}
+var left=0;
+document.addEventListener('visibilitychange',function(){var o=load();if(!o.h)return;
+ if(document.hidden){left=Date.now();if(!R.classList.contains('lk'))R.classList.add('priv')}
+ else if(left){var a=(o.a==null?60:o.a)*1000;if(Date.now()-left>=a)lockNow();else R.classList.remove('priv');left=0}});
+window.addEventListener('pageshow',function(e){if(e.persisted){var o=load();if(o.h&&!R.classList.contains('lk')){var a=(o.a==null?60:o.a)*1000;if(a==0)lockNow();else R.classList.remove('priv')}}});
+var o0=load();if(o0.h){show('unlock','Locked','Enter your PIN',false);var w0=wait();if(w0)msg('Too many tries. Wait '+w0+' s.',1)}
+render();
+window.__lock={load:load,render:render,key:key,lockNow:lockNow};
 })();
 </script>
 </body>
