@@ -204,6 +204,7 @@ html.priv:not(.lk) #lk .kp,html.priv:not(.lk) #lk .dots,html.priv:not(.lk) #lk .
 </div>
 <div class="tab" data-p="budgets">
 <section><h2>Where your money goes</h2><div id="cats" class="grid"></div></section>
+<section class="panel" id="sfp"><h2>Sinking funds</h2><div id="sfl"></div><div class="tools" style="margin-top:10px;flex-wrap:wrap"><select id="sfc" aria-label="Pay from category"></select><input id="sft" type="number" inputmode="numeric" min="1" placeholder="Target ₹" aria-label="Target amount"><input id="sfo" type="number" inputmode="numeric" min="0" placeholder="Already saved ₹" aria-label="Already saved"><input id="sfd" type="month" aria-label="Due month"><button class="hbtn" id="sfa" type="button">Add fund</button></div></section>
 <section class="panel"><h2>Extra spend you approved</h2><div id="log"></div></section>
 <section class="panel"><h2>Approval rules</h2><div id="rl"></div></section>
 </div>
@@ -258,14 +259,19 @@ function seed(){var y=now.getFullYear(),m=now.getMonth()+1,td=now.getDate();
  return{b:b,x:{},id:100,log:[],tx:t.map(function(r,i){return{id:i+1,t:r[0],c:r[1],a:r[2],n:r[3],d:d(r[4]),s:1}})}}
 try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 if(!S||!S.tx)S=seed();
-CATS.forEach(function(c){if(S.b[c[0]]==null)S.b[c[0]]=c[2]});
+CATS.forEach(function(c){if(S.b[c[0]]==null)S.b[c[0]]=c[2]});S.ro=S.ro||{};S.sf=S.sf||{};
 if(!S.rec){S.rec=[];S.ra={}}
 if(!S.rules)S.rules={cap:25000,reason:true,big:10000,pause:8};
 var SW_=0;
-function save(){try{localStorage.setItem(K,JSON.stringify(S));return true}catch(e){if(!SW_){SW_=1;setTimeout(function(){SW_=0},20000);try{toast('Your latest change could not be saved on this device. Free up storage or back up now.','wn')}catch(x){}}return false}}
+function save(){CC={};try{localStorage.setItem(K,JSON.stringify(S));return true}catch(e){if(!SW_){SW_=1;setTimeout(function(){SW_=0},20000);try{toast('Your latest change could not be saved on this device. Free up storage or back up now.','wn')}catch(x){}}return false}}
 function mtx(){return S.tx.filter(function(t){return t.d.slice(0,7)==M})}
 function spent(c,mo){mo=mo||M;return S.tx.reduce(function(s,t){return s+(t.t=='e'&&t.c==c&&t.d.slice(0,7)==mo?t.a:0)},0)}
-function lim(c,mo){mo=mo||M;return(S.b[c]||0)+(S.x[mo+'|'+c]||0)}
+var CC={};
+function base(c,mo){return(S.b[c]||0)+(S.x[mo+'|'+c]||0)}
+function nm(m){var a=m.split('-'),d=new Date(+a[0],+a[1],1);return d.getFullYear()+'-'+p2(d.getMonth()+1)}
+function mdiff(a,b){var x=a.split('-'),y=b.split('-');return(+y[0]-+x[0])*12+(+y[1]-+x[1])}
+function carry(c,mo){var st=S.ro&&S.ro[c];if(!st||mo<st)return 0;var op=(S.sf&&S.sf[c]&&S.sf[c].open)||0;if(mo==st)return op;var key=c+'|'+mo;if(CC[key]!=null)return CC[key];var m=st,ci=op,n=0;while(m<mo&&n++<120){ci=Math.max(0,base(c,m)+ci-spent(c,m));m=nm(m)}CC[key]=ci;return ci}
+function lim(c,mo){mo=mo||M;return base(c,mo)+carry(c,mo)}
 function income(){return mtx().reduce(function(s,t){return s+(t.t=='i'&&t.c!='Transfer'?t.a:0)},0)}
 function dim(){var a=M.split('-');return new Date(+a[0],+a[1],0).getDate()}
 var FIXC=['Housing & EMI','Investments'];
@@ -276,19 +282,24 @@ function st(p){return p>=1?'ov':p>=.8?'wn':'ok'}
 function mlabel(){var a=M.split('-');return new Date(+a[0],+a[1]-1,1).toLocaleString('en-IN',{month:'long',year:'numeric'})}
 function num(k,v){return'<span class="n" data-k="'+k+'" data-v="'+v+'">'+fmt(P[k]||0)+'</span>'}
 function hero(){
- var L=0,Sp=0,al=[];
- CATS.forEach(function(c){var l=lim(c[0]),s=spent(c[0]);if(c[0]!='Investments'){L+=l;Sp+=s}var p=l?s/l:(s>0?1:0);if(p>=.8)al.push('<span class="chip '+st(p)+'">'+esc(c[0])+' '+Math.round(p*100)+'%</span>')});
+ var L=0,Sp=0,al=[],cr0=0;
+ CATS.forEach(function(c){var l=lim(c[0]),s=spent(c[0]);if(c[0]!='Investments'){L+=l;Sp+=s;cr0+=carry(c[0],M)}var p=l?s/l:(s>0?1:0);if(p>=.8)al.push('<span class="chip '+st(p)+'">'+esc(c[0])+' '+Math.round(p*100)+'%</span>')});
  var inc=income(),pct=L?Sp/L:0,C=2*Math.PI*78,off=C*(1-Math.min(1,pct)),k=st(pct),el=elapsed(),proj=el?pace():0;
  var h='<div class="ringw"><svg viewBox="0 0 200 200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--gd)"/><stop offset="1" style="stop-color:var(--'+k+')"/></linearGradient></defs><circle cx="100" cy="100" r="78" class="trk"/><circle cx="100" cy="100" r="78" class="arc" stroke="url(#g)" stroke-dasharray="'+C+'" stroke-dashoffset="'+(P.off==null?C:P.off)+'" data-off="'+off+'" transform="rotate(-90 100 100)"/></svg><div class="mid"><b>'+Math.round(pct*100)+'%</b><small>of budget used</small></div></div>';
  h+='<div class="stats"><div><span class="lab">Income</span>'+num('inc',inc)+'</div><div><span class="lab">Spent</span>'+num('sp',Sp)+'</div><div><span class="lab">Left to spend</span>'+num('left',L-Sp)+'</div><div><span class="lab">Saved so far</span>'+num('sv',inc-Sp)+'</div>';
- h+='<div class="note">'+(el&&M==today().slice(0,7)?'At this pace you will spend '+fmt(proj)+' by month end against a budget of '+fmt(L)+'.':'Total budget for the month: '+fmt(L)+'.')+'</div></div>';
+ h+='<div class="note">'+(el&&M==today().slice(0,7)?'At this pace you will spend '+fmt(proj)+' by month end against a budget of '+fmt(L)+(cr0?' (includes '+fmt(cr0)+' carried over)':'')+'.':'Total budget for the month: '+fmt(L)+(cr0?' (includes '+fmt(cr0)+' carried over)':'')+'.')+'</div></div>';
  var iv=spent('Investments'),unr=spent('Unsorted');h+=iv?'<div class="lab" style="margin-top:6px">Invested this month: '+fmt(iv)+' (counted as savings, not spending)</div>':'';h+=unr?'<div class="lab" style="margin-top:6px">'+fmt(unr)+' is still Unsorted and counted as spending. Review it in Activity so these numbers settle.</div>':'';
  var trf=mtx().reduce(function(s,t){return s+(t.t=='e'&&t.c=='Transfer'?t.a:0)},0);h+=trf?'<div class="lab" style="margin-top:6px">Moved between your accounts: '+fmt(trf)+' (not counted)</div>':'';
  h+=al.length?'<div class="chips">'+al.join('')+'</div>':'';
  return h}
+function rol(n){var on=S.ro&&S.ro[n],cr=on?carry(n,M):0,fd=S.sf&&S.sf[n];return'<label class="lab" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" data-ro="'+esc(n)+'"'+(on?' checked':'')+(fd?' disabled':'')+'> Roll over unspent'+(cr?' · '+fmt(cr)+' carried in':'')+(fd?' (sinking fund)':'')+'</label>'}
+function sfv(){var cur=today().slice(0,7),ks=Object.keys(S.sf||{});
+ if(!ks.length)return'<div class="lab">Plan for big, rare bills such as festivals or insurance premiums. Pick the category you will pay them from, a target and the due month, and I work out what to set aside each month.</div>';
+ return ks.map(function(c){var f=S.sf[c],n=mdiff(cur,f.due)+1,ci=carry(c,cur),av=Math.max(0,lim(c,cur)-spent(c,cur)),late=n<=0,need=late?0:Math.max(0,Math.ceil((f.target-ci)/n)),pr=f.target?Math.min(100,av/f.target*100):0,ok=(S.b[c]||0)>=need;
+  return'<div class="r"><span class="m">'+esc(c)+'<small>Target '+fmt(f.target)+' by '+esc(f.due)+' · available now '+fmt(av)+' · '+(late?'due month has passed':(ok?'on track at '+fmt(S.b[c]||0)+' a month':'needs '+fmt(need)+' a month, budget is '+fmt(S.b[c]||0)))+'</small><span class="bar" style="display:block;margin-top:6px"><i style="width:'+pr+'%"></i></span></span>'+(!late&&!ok?'<button class="hbtn" data-sfb="'+esc(c)+'">Set '+fmt(need)+'</button>':'')+'<button class="hbtn" data-sfx="'+esc(c)+'" aria-label="Remove fund">✕</button></div>'}).join('')}
 function cats(){return CATS.map(function(c,i){if(c[0]=='Unsorted'&&!spent('Unsorted'))return'';
  var n=c[0],l=lim(n),s=spent(n),x=S.x[M+'|'+n]||0,p=l?s/l:(s>0?1:0),k=st(p);
- return'<div class="card '+k+'"><div class="top"><i class="dot" style="background:hsl('+c[1]+' 60% 62%)"></i><b>'+esc(n)+'</b><span class="'+k+'">'+Math.round(p*100)+'%</span></div><div class="amt">'+num('s'+i,s)+' <span class="lab">of '+fmt(l)+'</span></div><div class="bar"><i data-bw="'+Math.min(100,p*100)+'" data-bk="b'+i+'" style="width:'+(P['b'+i]||0)+'%"></i></div><div class="foot"><span class="'+(l-s<0?'neg':'')+'">'+(l-s<0?'Over by '+fmt(s-l):fmt(l-s)+' left')+'</span><label>Budget <input type="number" inputmode="numeric" min="0" data-c="'+esc(n)+'" value="'+(S.b[n]||0)+'" aria-label="Budget for '+esc(n)+'"></label></div>'+(x?'<div class="ex">Approved extra '+fmt(x)+'</div>':'')+'</div>'}).join('')}
+ return'<div class="card '+k+'"><div class="top"><i class="dot" style="background:hsl('+c[1]+' 60% 62%)"></i><b>'+esc(n)+'</b><span class="'+k+'">'+Math.round(p*100)+'%</span></div><div class="amt">'+num('s'+i,s)+' <span class="lab">of '+fmt(l)+'</span></div><div class="bar"><i data-bw="'+Math.min(100,p*100)+'" data-bk="b'+i+'" style="width:'+(P['b'+i]||0)+'%"></i></div><div class="foot"><span class="'+(l-s<0?'neg':'')+'">'+(l-s<0?'Over by '+fmt(s-l):fmt(l-s)+' left')+'</span><label>Budget <input type="number" inputmode="numeric" min="0" data-c="'+esc(n)+'" value="'+(S.b[n]||0)+'" aria-label="Budget for '+esc(n)+'"></label></div>'+rol(n)+(x?'<div class="ex">Approved extra '+fmt(x)+'</div>':'')+'</div>'}).join('')}
 function chart(){
  var days=dim(),el=elapsed()||days,W=600,H=190,pd=10,L=0,cum=[],run=0,d;
  CATS.forEach(function(c){L+=lim(c[0])});
@@ -446,6 +457,10 @@ $('rc').onclick=function(){var a=parseFloat($('am').value);if(!(a>0)){toast('Ent
  var d=$('dt').value||today();S.rec.push({id:'r'+(++S.id),t:T,c:$('ct').value,a:a,n:$('nt').value.trim(),day:+d.slice(8),from:d.slice(0,7)});
  applyRec();save();render();toast('This will repeat on day '+(+d.slice(8))+' of every month.','ok');$('am').value='';$('nt').value=''};
 $('fi').onchange=function(){var fs=Array.prototype.slice.call(this.files);this.value='';if(fs.length)importAll(fs)};
+$('sfc').innerHTML=CATS.filter(function(c){return c[0]!='Unsorted'}).map(function(c){return'<option>'+esc(c[0])+'</option>'}).join('');
+$('sfa').onclick=function(){var c=$('sfc').value,tg=parseFloat($('sft').value)||0,op=parseFloat($('sfo').value)||0,d=$('sfd').value;if(!c||tg<=0||!d){toast('Pick a category, a target and a due month.','wn');return}if(d<today().slice(0,7)){toast('Choose a due month that has not passed.','wn');return}S.sf=S.sf||{};S.ro=S.ro||{};S.sf[c]={target:Math.round(tg),open:Math.round(op),due:d};S.ro[c]=today().slice(0,7);$('sft').value='';$('sfo').value='';save();render();toast('Sinking fund added. Rollover is on for '+c+'.','ok')};
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-sfb],[data-sfx]');if(!b)return;var c=b.dataset.sfb||b.dataset.sfx;if(b.dataset.sfb){var f=S.sf[c],cur=today().slice(0,7),n=mdiff(cur,f.due)+1;S.b[c]=Math.max(0,Math.ceil((f.target-carry(c,cur))/Math.max(1,n)));toast('Budget for '+c+' set to '+fmt(S.b[c])+' a month.','ok')}else{delete S.sf[c]}save();render()});
+document.addEventListener('change',function(e){var i=e.target;if(i.dataset&&i.dataset.ro){S.ro=S.ro||{};if(i.checked)S.ro[i.dataset.ro]=today().slice(0,7);else delete S.ro[i.dataset.ro];save();render()}});
 function newDay(){var n=new Date(),k=n.getFullYear()+'-'+p2(n.getMonth()+1)+'-'+p2(n.getDate());if(k==today())return;var wasCur=M==today().slice(0,7);now=n;if(wasCur)M=today().slice(0,7);try{applyRec()}catch(e){}save();render()}
 document.addEventListener('visibilitychange',function(){if(!document.hidden)newDay()});setInterval(newDay,300000);
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-tf],[data-tn]');if(!b)return;var yes=b.dataset.tf,ids=(yes||b.dataset.tn).split(',').map(Number);if(yes){S.tx.forEach(function(t){if(ids.indexOf(t.id)>=0)t.c='Transfer'});toast('Marked as transfer. Not counted as spending or income.','ok')}else{S.ntf=(S.ntf||[]).concat(ids)}save();render()});
@@ -526,7 +541,7 @@ function restore(txt){var o,B,add=0,ps=[],rm={};try{o=JSON.parse(txt)}catch(e){}
  B=o.S;
  B.tx.forEach(function(t){if(S.tx.some(function(z){return z.d==t.d&&z.a==t.a&&z.t==t.t&&z.n==t.n&&z.c==t.c}))return;var n=Object.assign({},t,{id:++S.id});S.tx.push(n);add++;
   if(t.ph&&o.photos&&o.photos[t.id])ps.push(pput(n.id,u2b(o.photos[t.id])).catch(function(){n.ph=0}));else n.ph=0});
- Object.keys(B.b||{}).forEach(function(k){S.b[k]=B.b[k]});
+ Object.keys(B.b||{}).forEach(function(k){S.b[k]=B.b[k]});Object.keys(B.ro||{}).forEach(function(k){if(!S.ro[k])S.ro[k]=B.ro[k]});Object.keys(B.sf||{}).forEach(function(k){if(!S.sf[k])S.sf[k]=B.sf[k]});
  Object.keys(B.x||{}).forEach(function(k){S.x[k]=B.x[k]});
  Object.keys(B.map||{}).forEach(function(k){S.map=S.map||{};S.map[k]=B.map[k]});
  (B.log||[]).forEach(function(l){if(!S.log.some(function(z){return z.d==l.d&&z.c==l.c&&z.over==l.over}))S.log.push(l)});
@@ -544,7 +559,7 @@ $('sg').onclick=function(){var a=sms($('st').value);if(!a.length){toast('I could
 document.addEventListener('change',function(e){var i=e.target;if(!(i.dataset&&i.dataset.rule))return;var k=i.dataset.rule;S.rules[k]=k=='reason'?i.checked:Math.max(0,+i.value||0);save();toast('Rule updated.','ok')});
 function render(){
  $('mlab').textContent=mlabel();
- $('hero').innerHTML=hero();$('cats').innerHTML=cats();$('chart').innerHTML=chart();$('inc').innerHTML=incmap();$('led').innerHTML=ledger();$('log').innerHTML=logv();extra();
+ $('hero').innerHTML=hero();$('cats').innerHTML=cats();$('chart').innerHTML=chart();$('inc').innerHTML=incmap();$('led').innerHTML=ledger();$('log').innerHTML=logv();$('sfl').innerHTML=sfv();extra();
  $('foot').innerHTML=S.tx.some(function(t){return t.s})?'Sample figures are placeholders. Your entries stay on this device. <button id="clr">Clear sample data</button>':'Your entries stay on this device.';
  anim();first=false}
 function toast(m,k){var e=document.createElement('div');e.className='toast '+(k||'');e.textContent=m;$('toasts').appendChild(e);setTimeout(function(){e.remove()},4800)}
