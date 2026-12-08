@@ -204,6 +204,7 @@ html.priv:not(.lk) #lk .kp,html.priv:not(.lk) #lk .dots,html.priv:not(.lk) #lk .
 </div>
 <div class="tab" data-p="budgets">
 <section><h2>Where your money goes</h2><div id="cats" class="grid"></div></section>
+<section class="panel" id="sgp"><h2>Suggested budgets</h2><div id="sgl"></div></section>
 <section class="panel" id="sfp"><h2>Sinking funds</h2><div id="sfl"></div><div class="tools" style="margin-top:10px;flex-wrap:wrap"><select id="sfc" aria-label="Pay from category"></select><input id="sft" type="number" inputmode="numeric" min="1" placeholder="Target ₹" aria-label="Target amount"><input id="sfo" type="number" inputmode="numeric" min="0" placeholder="Already saved ₹" aria-label="Already saved"><input id="sfd" type="month" aria-label="Due month"><button class="hbtn" id="sfa" type="button">Add fund</button></div></section>
 <section class="panel"><h2>Extra spend you approved</h2><div id="log"></div></section>
 <section class="panel"><h2>Approval rules</h2><div id="rl"></div></section>
@@ -292,6 +293,16 @@ function hero(){
  var trf=mtx().reduce(function(s,t){return s+(t.t=='e'&&t.c=='Transfer'?t.a:0)},0);h+=trf?'<div class="lab" style="margin-top:6px">Moved between your accounts: '+fmt(trf)+' (not counted)</div>':'';
  h+=al.length?'<div class="chips">'+al.join('')+'</div>':'';
  return h}
+function sgv(){var real=S.tx.filter(function(t){return!t.s&&t.t=='e'}),cur=today().slice(0,7);if(!real.length)return'<div class="lab">Suggestions appear once you have entries from a full earlier month.</div>';
+ var first=real.reduce(function(m,t){var k=t.d.slice(0,7);return k<m?k:m},'9999-99'),ms=[],m=cur;for(var i=0;i<3;i++){var a=m.split('-'),d=new Date(+a[0],+a[1]-2,1);m=d.getFullYear()+'-'+p2(d.getMonth()+1);if(m>=first)ms.push(m)}
+ if(!ms.length)return'<div class="lab">Suggestions appear once you have entries from a full earlier month.</div>';
+ var rows=[],un=0;ms.forEach(function(k){real.forEach(function(t){if(t.c=='Unsorted'&&t.d.slice(0,7)==k)un+=t.a})});
+ CATS.forEach(function(c){var n=c[0];if(n=='Unsorted')return;var v=ms.map(function(k){return real.reduce(function(s,t){return s+(t.c==n&&t.d.slice(0,7)==k?t.a:0)},0)}),sum=v.reduce(function(a,b){return a+b},0);if(!sum)return;
+  var avg=sum/ms.length,st=avg<2000?100:500,sg=Math.ceil(avg*1.05/st)*st,b=S.b[n]||0,mx=Math.max.apply(null,v),mn=Math.min.apply(null,v),lumpy=ms.length>=2&&mx>2*Math.max(mn,1)&&mx>avg*1.6;
+  if(Math.abs(sg-b)<Math.max(500,b*.1))return;rows.push({n:n,avg:avg,sg:sg,b:b,lumpy:lumpy})});
+ var h2='<div class="lab" style="margin-bottom:6px">Based on your average spend over the last '+ms.length+' full month'+(ms.length>1?'s':'')+', plus 5% room.'+(un>0?' '+fmt(un)+' in those months is still Unsorted, so some suggestions may be low.':'')+'</div>';
+ if(!rows.length)return h2+'<div class="lab">Your budgets already match your recent spending.</div>';
+ return h2+rows.map(function(r){return'<div class="r"><span class="m">'+esc(r.n)+'<small>Average '+fmt(r.avg)+' · budget '+fmt(r.b)+' → '+fmt(r.sg)+(r.lumpy?' · varies a lot, a sinking fund may suit this better':'')+'</small></span><button class="hbtn" data-sga="'+esc(r.n)+'" data-sgv="'+r.sg+'">Set '+fmt(r.sg)+'</button></div>'}).join('')+(rows.length>1?'<div class="tools" style="margin-top:8px"><button class="hbtn" id="sgall" type="button">Apply all</button></div>':'')}
 function rol(n){var on=S.ro&&S.ro[n],cr=on?carry(n,M):0,fd=S.sf&&S.sf[n];return'<label class="lab" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" data-ro="'+esc(n)+'"'+(on?' checked':'')+(fd?' disabled':'')+'> Roll over unspent'+(cr?' · '+fmt(cr)+' carried in':'')+(fd?' (sinking fund)':'')+'</label>'}
 function sfv(){var cur=today().slice(0,7),ks=Object.keys(S.sf||{});
  if(!ks.length)return'<div class="lab">Plan for big, rare bills such as festivals or insurance premiums. Pick the category you will pay them from, a target and the due month, and I work out what to set aside each month.</div>';
@@ -461,6 +472,7 @@ $('sfc').innerHTML=CATS.filter(function(c){return c[0]!='Unsorted'}).map(functio
 $('sfa').onclick=function(){var c=$('sfc').value,tg=parseFloat($('sft').value)||0,op=parseFloat($('sfo').value)||0,d=$('sfd').value;if(!c||tg<=0||!d){toast('Pick a category, a target and a due month.','wn');return}if(d<today().slice(0,7)){toast('Choose a due month that has not passed.','wn');return}S.sf=S.sf||{};S.ro=S.ro||{};S.sf[c]={target:Math.round(tg),open:Math.round(op),due:d};S.ro[c]=today().slice(0,7);$('sft').value='';$('sfo').value='';save();render();toast('Sinking fund added. Rollover is on for '+c+'.','ok')};
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-sfb],[data-sfx]');if(!b)return;var c=b.dataset.sfb||b.dataset.sfx;if(b.dataset.sfb){var f=S.sf[c],cur=today().slice(0,7),n=mdiff(cur,f.due)+1;S.b[c]=Math.max(0,Math.ceil((f.target-carry(c,cur))/Math.max(1,n)));toast('Budget for '+c+' set to '+fmt(S.b[c])+' a month.','ok')}else{delete S.sf[c]}save();render()});
 document.addEventListener('change',function(e){var i=e.target;if(i.dataset&&i.dataset.ro){S.ro=S.ro||{};if(i.checked)S.ro[i.dataset.ro]=today().slice(0,7);else delete S.ro[i.dataset.ro];save();render()}});
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-sga],#sgall');if(!b)return;if(b.id=='sgall'){var k=0;document.querySelectorAll('#sgl [data-sga]').forEach(function(x){S.b[x.dataset.sga]=+x.dataset.sgv;k++});save();render();toast('Updated '+k+' budgets.','ok')}else{S.b[b.dataset.sga]=+b.dataset.sgv;save();render();toast('Budget for '+b.dataset.sga+' set to '+fmt(+b.dataset.sgv)+'.','ok')}});
 function newDay(){var n=new Date(),k=n.getFullYear()+'-'+p2(n.getMonth()+1)+'-'+p2(n.getDate());if(k==today())return;var wasCur=M==today().slice(0,7);now=n;if(wasCur)M=today().slice(0,7);try{applyRec()}catch(e){}save();render()}
 document.addEventListener('visibilitychange',function(){if(!document.hidden)newDay()});setInterval(newDay,300000);
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-tf],[data-tn]');if(!b)return;var yes=b.dataset.tf,ids=(yes||b.dataset.tn).split(',').map(Number);if(yes){S.tx.forEach(function(t){if(ids.indexOf(t.id)>=0)t.c='Transfer'});toast('Marked as transfer. Not counted as spending or income.','ok')}else{S.ntf=(S.ntf||[]).concat(ids)}save();render()});
@@ -559,7 +571,7 @@ $('sg').onclick=function(){var a=sms($('st').value);if(!a.length){toast('I could
 document.addEventListener('change',function(e){var i=e.target;if(!(i.dataset&&i.dataset.rule))return;var k=i.dataset.rule;S.rules[k]=k=='reason'?i.checked:Math.max(0,+i.value||0);save();toast('Rule updated.','ok')});
 function render(){
  $('mlab').textContent=mlabel();
- $('hero').innerHTML=hero();$('cats').innerHTML=cats();$('chart').innerHTML=chart();$('inc').innerHTML=incmap();$('led').innerHTML=ledger();$('log').innerHTML=logv();$('sfl').innerHTML=sfv();extra();
+ $('hero').innerHTML=hero();$('cats').innerHTML=cats();$('chart').innerHTML=chart();$('inc').innerHTML=incmap();$('led').innerHTML=ledger();$('log').innerHTML=logv();$('sfl').innerHTML=sfv();$('sgl').innerHTML=sgv();extra();
  $('foot').innerHTML=S.tx.some(function(t){return t.s})?'Sample figures are placeholders. Your entries stay on this device. <button id="clr">Clear sample data</button>':'Your entries stay on this device.';
  anim();first=false}
 function toast(m,k){var e=document.createElement('div');e.className='toast '+(k||'');e.textContent=m;$('toasts').appendChild(e);setTimeout(function(){e.remove()},4800)}
