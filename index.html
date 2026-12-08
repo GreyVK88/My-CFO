@@ -167,6 +167,12 @@ html.priv:not(.lk) #lk .kp,html.priv:not(.lk) #lk .dots,html.priv:not(.lk) #lk .
 #lk.shake .dots{animation:lks .35s}
 @keyframes lks{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 @media(prefers-reduced-motion:reduce){#lk.shake .dots{animation:none}}
+#eds .ef label{display:block;margin:8px 0;font-size:12px;opacity:.75}
+#eds .ef input,#eds .ef select{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:12px;border:1px solid var(--bd);background:transparent;font:inherit;font-size:15px;color:inherit}
+#eds .ef label.ck{display:flex;gap:8px;align-items:center;opacity:1}#eds .ef label.ck input{width:auto;margin:0}
+#eds .acts{display:flex;gap:8px;margin-top:14px}
+#eds .acts button{flex:1;padding:12px;border-radius:14px;border:1px solid var(--bd);background:none;cursor:pointer;font:inherit;color:inherit}
+#eds #esv{background:var(--gd);color:#0a0e1a;border-color:var(--gd)}#eds #edd{color:var(--ov)}
 </style>
 <script>try{if(JSON.parse(localStorage.getItem('cfo-lock-v1')).h)document.documentElement.className+=' lk'}catch(e){}</script>
 </head>
@@ -240,6 +246,7 @@ html.priv:not(.lk) #lk .kp,html.priv:not(.lk) #lk .dots,html.priv:not(.lk) #lk .
 <div id="ds" class="sheet" hidden><div id="dsb"></div></div>
 <div id="lb" class="sheet" hidden style="align-items:center;z-index:50"><img id="lbi" alt="" style="max-width:96vw;max-height:88vh;border-radius:16px"></div>
 <div id="toasts"></div>
+<div id="eds" class="sheet" hidden role="dialog" aria-modal="true" aria-label="Edit entry"><div><h3 style="margin:0 0 6px">Edit entry</h3><div class="ef"><label>Type<select id="etp"><option value="e">Expense</option><option value="i">Income</option></select></label><label>Amount (₹)<input id="eam" type="number" inputmode="decimal" step="0.01" min="0"></label><label>Description<input id="enm" type="text" maxlength="60"></label><label>Date<input id="edt" type="date"></label><label>Category<select id="ect"></select></label><label class="ck"><input type="checkbox" id="eal"> Remember this merchant for this category</label></div><div id="eer" class="lab" style="min-height:18px;margin-top:6px"></div><div class="acts"><button id="edx" type="button">Cancel</button><button id="esv" type="button">Save</button><button id="edd" type="button">Delete</button></div></div></div>
 <div id="md" class="md" hidden><div><h3 id="mt">Over budget</h3><p id="mp"></p><input id="rs" type="text" placeholder="Why is this worth going over budget?" hidden><div class="acts"><button id="no">Decline</button><button id="yes">Approve extra</button></div></div></div>
 <script>
 (function(){
@@ -339,7 +346,7 @@ function ledger(){var a,q=Q.trim().toLowerCase(),mn=0,mx=0,sum=0,txt=[];
  else a=mtx();
  a=a.sort(function(x,y){return y.d<x.d?-1:y.d>x.d?1:y.id-x.id});
  a.forEach(function(t){if(t.t=='e'&&t.c!='Transfer')sum+=t.a});
- return(q?'<div class="lab" style="margin-bottom:6px">'+a.length+' matches across all months · spent '+fmt(sum)+' (transfers excluded)</div>':'')+(a.length?a.slice(0,100).map(function(t){return'<div class="r"><span class="d">'+(q?t.d.slice(8)+'/'+t.d.slice(5,7):(+t.d.slice(8)))+'</span><span class="m">'+esc(t.n||t.c)+'<small>'+esc(t.c)+(t.w?' · with '+esc(t.w):'')+(t.p?' · at '+esc(t.p):'')+(t.ph?' · photo':'')+'</small></span><b class="'+(t.t=='i'?'pos':'')+'">'+(t.t=='i'?'+':'−')+fmt(t.a).replace('−','')+'</b><button data-del="'+t.id+'" aria-label="Delete">✕</button></div>'}).join(''):'<div class="lab">'+(q?'No entries match.':'Nothing logged this month yet.')+'</div>')}
+ return(q?'<div class="lab" style="margin-bottom:6px">'+a.length+' matches across all months · spent '+fmt(sum)+' (transfers excluded)</div>':'')+(a.length?a.slice(0,100).map(function(t){return'<div class="r"><span class="d">'+(q?t.d.slice(8)+'/'+t.d.slice(5,7):(+t.d.slice(8)))+'</span><span class="m">'+esc(t.n||t.c)+'<small>'+esc(t.c)+(t.w?' · with '+esc(t.w):'')+(t.p?' · at '+esc(t.p):'')+(t.ph?' · photo':'')+'</small></span><b class="'+(t.t=='i'?'pos':'')+'">'+(t.t=='i'?'+':'−')+fmt(t.a).replace('−','')+'</b><button data-ed="'+t.id+'" aria-label="Edit">✎</button><button data-del="'+t.id+'" aria-label="Delete">✕</button></div>'}).join(''):'<div class="lab">'+(q?'No entries match.':'Nothing logged this month yet.')+'</div>')}
 function logv(){var a=S.log.filter(function(l){return l.d.slice(0,7)==M});
  return a.length?a.map(function(l){return'<div class="r"><span class="d">'+(+l.d.slice(8))+'</span><span class="m">'+esc(l.c)+'<small>'+esc(l.n||'Expense')+(l.why?' · '+esc(l.why):'')+'</small></span><b class="wn">+'+fmt(l.over)+'</b></div>'}).join(''):'<div class="lab">No budget has been exceeded with your approval this month.</div>'}
 function anim(){
@@ -483,6 +490,19 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
  if(b.dataset.ovd){S.dm[k]=x.over;save();render();return}
  var inp=b.parentNode.querySelector('[data-ovr]'),why=inp?inp.value.trim():'';if(S.rules.reason&&!why){toast('Add a short reason first.','wn');return}
  S.x[k]=(S.x[k]||0)+x.over;var last=S.tx.filter(function(t){return t.t=='e'&&t.c==x.c&&t.d.slice(0,7)==x.mo}).map(function(t){return t.d}).sort().pop()||x.mo+'-01';S.log.push({d:last,c:x.c,n:'Over budget after an import or repeat',over:x.over,why:why||'Approved after the fact'});save();render();toast('Approved '+fmt(x.over)+' extra for '+x.c+'.','ok')});
+var ED=null;
+function fillEc(tp,sel){var l=(tp=='e'?CATS.map(function(c){return c[0]}):INC).concat(['Transfer']);$('ect').innerHTML=l.map(function(n){return'<option'+(n==sel?' selected':'')+'>'+esc(n)+'</option>'}).join('')}
+function openEd(id){var t=S.tx.filter(function(x){return x.id==id})[0];if(!t)return;ED=t.id;$('etp').value=t.t;$('eam').value=t.a;$('enm').value=t.n||'';$('edt').value=t.d;fillEc(t.t,t.c);$('eal').checked=false;$('eer').textContent='';$('eds').hidden=false}
+function closeEd(){$('eds').hidden=true;ED=null}
+$('etp').onchange=function(){fillEc(this.value,this.value=='e'?'Unsorted':'Other')};
+$('edx').onclick=closeEd;$('eds').onclick=function(e){if(e.target===this)closeEd()};
+$('edd').onclick=function(){var id=ED;closeEd();if(id!=null)delTx(id)};
+$('esv').onclick=function(){var t=S.tx.filter(function(x){return x.id==ED})[0];if(!t){closeEd();return}var a=Math.round((parseFloat($('eam').value)||0)*100)/100,d=$('edt').value,n=$('enm').value.trim(),c=$('ect').value,tp=$('etp').value;
+ if(!(a>0)){$('eer').textContent='Enter an amount above zero.';return}if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){$('eer').textContent='Pick a date.';return}
+ var chg=c!=t.c,old=t.t;t.a=a;t.d=d;t.n=n.slice(0,60);t.c=c;t.t=tp;var mv=0;
+ if($('eal').checked&&c!='Unsorted'){var k=mk(n);if(k){S.map=S.map||{};S.map[k]=c;S.tx.forEach(function(x){if(x.id!=t.id&&x.t==tp&&(x.c=='Unsorted'||(x.t=='i'&&x.c=='Other'))&&mk(x.n)==k){x.c=c;mv++}})}}
+ M=d.slice(0,7);closeEd();save();render();toast('Entry updated.'+(mv?' Moved '+mv+' similar entries too.':''),'ok')};
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-ed]');if(b)openEd(+b.dataset.ed)});
 function newDay(){var n=new Date(),k=n.getFullYear()+'-'+p2(n.getMonth()+1)+'-'+p2(n.getDate());if(k==today())return;var wasCur=M==today().slice(0,7);now=n;if(wasCur)M=today().slice(0,7);try{applyRec()}catch(e){}save();render()}
 document.addEventListener('visibilitychange',function(){if(!document.hidden)newDay()});setInterval(newDay,300000);
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-tf],[data-tn]');if(!b)return;var yes=b.dataset.tf,ids=(yes||b.dataset.tn).split(',').map(Number);if(yes){S.tx.forEach(function(t){if(ids.indexOf(t.id)>=0)t.c='Transfer'});toast('Marked as transfer. Not counted as spending or income.','ok')}else{S.ntf=(S.ntf||[]).concat(ids)}save();render()});
