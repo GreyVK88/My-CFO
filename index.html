@@ -187,6 +187,7 @@ html.priv:not(.lk) #lk .kp,html.priv:not(.lk) #lk .dots,html.priv:not(.lk) #lk .
 </header>
 <div class="tab on" data-p="home">
 <section class="hero" id="hero"></section>
+<section class="panel" id="vcp"><h2>Say or type an entry</h2><p class="lab">For example: "spent 450 on groceries at Big Bazaar yesterday" or "received 25,000 salary". You can also tap the microphone on your keyboard to dictate.</p><div class="tools" style="flex-wrap:nowrap"><input id="vct" type="text" placeholder="Say or type an entry" aria-label="Entry in words" style="flex:1;min-width:0"><button class="hbtn" id="vcm" type="button" aria-label="Speak">🎤</button><button class="hbtn" id="vcg" type="button">Read</button></div><div id="vcr" class="lab" style="margin-top:8px"></div></section>
 <section class="panel">
 <h2>Add a transaction</h2>
 <div class="form">
@@ -221,7 +222,7 @@ html.priv:not(.lk) #lk .kp,html.priv:not(.lk) #lk .dots,html.priv:not(.lk) #lk .
 <section class="panel"><h2>Ledger</h2><input id="sq" type="search" placeholder="Search notes, people, places, categories. Try: dining &gt;2000" aria-label="Search ledger"><div id="led"></div></section>
 <section class="panel" id="rv"><h2>Needs your review</h2><div id="rvl"></div></section>
 <section class="panel" id="lkp"><h2>App lock</h2><p class="lab" id="lks">Protect the app with a 6-digit PIN. It is asked when you open the app and after you leave it. This keeps people who pick up your phone out, but it does not encrypt your data. There is no PIN recovery: if you forget it you must erase this device's data and restore from a backup.</p><div class="tools" id="lkb"></div><div class="lab" style="margin-top:8px" id="lkn"></div></section>
-<section class="panel" id="bk"><h2>Backup &amp; restore</h2><p class="lab">Your entries and photos live only in this browser. Save a backup file, then restore it on any device. Restoring adds missing entries and never deletes what you have.</p><div class="tools"><button class="hbtn" id="bkb">Back up everything</button><label class="hbtn">Restore from backup<input type="file" id="rsf" accept=".json,application/json" hidden></label></div><div id="bkm" class="lab" style="margin-top:8px"></div><div class="lab" style="margin-top:8px;opacity:.6">App version 10: edit entries, custom categories, budget suggestions, sinking funds, rollover.</div></section>
+<section class="panel" id="bk"><h2>Backup &amp; restore</h2><p class="lab">Your entries and photos live only in this browser. Save a backup file, then restore it on any device. Restoring adds missing entries and never deletes what you have.</p><div class="tools"><button class="hbtn" id="bkb">Back up everything</button><label class="hbtn">Restore from backup<input type="file" id="rsf" accept=".json,application/json" hidden></label></div><div id="bkm" class="lab" style="margin-top:8px"></div><div class="lab" style="margin-top:8px;opacity:.6">App version 11: voice entry, edit entries, custom categories, budget suggestions, sinking funds, rollover.</div></section>
 <section class="two">
 <div class="panel"><h2>Recurring entries</h2><div id="rec"></div></div>
 <div class="panel" id="imp"><h2>Import bank statements</h2><p class="lab">Upload several at once: PDF, Excel or CSV from HDFC, ICICI, SBI, Axis, Kotak and others. I recognise the bank and layout, sort each entry, skip duplicates, and cancel out transfers between your own accounts. PDF reading is best-effort. Files stay on this device.</p><input type="password" id="pw" placeholder="PDF password, if it has one" autocomplete="off" aria-label="PDF password" style="display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:10px 12px;border-radius:10px;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit;font:inherit"><input type="file" id="fi" multiple accept=".csv,.tsv,.txt,.xlsx,.xls,.pdf" aria-label="Bank statements"><div id="il" class="lab" style="margin-top:8px"></div></div>
@@ -532,6 +533,66 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
  if(b.dataset.ccr){CCR=[b.dataset.ccr,b.dataset.cct];$('ccn').value=b.dataset.ccr;$('cca').textContent='Save name';$('ccx').hidden=false;$('cct').hidden=true;$('ccb').hidden=true;$('ccn').focus();return}
  var n=b.dataset.ccd;if(CCD!==n){CCD=n;b.textContent='Tap again';setTimeout(function(){CCD=null;if(b.isConnected)b.textContent='✕'},4000);return}
  CCD=null;ccDelete(n,b.dataset.cct);save();fillCats();fillSfc();render();toast(n+' deleted. Its entries moved to '+(b.dataset.cct=='e'?'Unsorted':'Other')+'.','ok')});
+var NWV={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90},NWS={hundred:100,thousand:1000,lakh:100000,lakhs:100000,lac:100000,lacs:100000,crore:10000000,crores:10000000};
+function nwk(x){return String(x).toLowerCase().replace(/[^a-z]/g,'')}
+function numWords(s,force){var tk=s.split(/\s+/),out=[],i=0;while(i<tk.length){var w=nwk(tk[i]);if(w in NWV||w in NWS){var j=i,tot=0,cur=0,scale=false,tens=false,nv=0;while(j<tk.length){var x=nwk(tk[j]);if(x in NWV){nv++;cur+=NWV[x];if(NWV[x]>=20)tens=true}else if(x in NWS){scale=true;if(NWS[x]==100)cur=(cur||1)*100;else{tot+=(cur||1)*NWS[x];cur=0}}else if(x=='and'&&j+1<tk.length&&(nwk(tk[j+1]) in NWV)){}else break;j++}
+ if((nv&&(scale||tens))||force)out.push(String(tot+cur));else out.push(tk.slice(i,j).join(' '));i=j}else{out.push(tk[i]);i++}}return out.join(' ')}
+var VMON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'],VWD=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+function ymd(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
+function parseDate(s,base){var b=new Date(base+'T12:00:00'),m,d;function off(n,re){d=new Date(b);d.setDate(d.getDate()-n);return{d:ymd(d),s:s.replace(re,' ')}}
+ if(/\bday before yesterday\b/i.test(s))return off(2,/\bday before yesterday\b/i);
+ if(/\byesterday\b/i.test(s))return off(1,/\byesterday\b/i);
+ if(/\b(today|just now)\b/i.test(s))return off(0,/\b(today|just now)\b/i);
+ function mk2(day,mo,yr,re){var y=yr?+yr:b.getFullYear();d=new Date(y,mo,day,12);if(!yr&&d>b)d.setFullYear(y-1);if(d.getMonth()!=mo)return null;return{d:ymd(d),s:s.replace(re,' ')}}
+ var re1=/\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:\s+(\d{4}))?\b/i;
+ if(m=re1.exec(s)){var r=mk2(+m[1],VMON.indexOf(m[2].toLowerCase()),m[3],re1);if(r)return r}
+ var re2=/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s*,?\s*(\d{4}))?\b/i;
+ if(m=re2.exec(s)){var r2=mk2(+m[2],VMON.indexOf(m[1].toLowerCase()),m[3],re2);if(r2)return r2}
+ var re3=/\b(\d{1,2})[\/-](\d{1,2})(?:[\/-](\d{2,4}))?\b/;
+ if(m=re3.exec(s)){var yy=m[3]?(+m[3]<100?2000+ +m[3]:+m[3]):0;var r3=mk2(+m[1],+m[2]-1,yy,re3);if(r3)return r3}
+ var re4=/\b(?:(last|on|this)\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i;
+ if(m=re4.exec(s)){var t=VWD.indexOf(m[2].toLowerCase()),df=(b.getDay()-t+7)%7;if(df==0&&(m[1]||'').toLowerCase()=='last')df=7;d=new Date(b);d.setDate(d.getDate()-df);return{d:ymd(d),s:s.replace(re4,' ')}}
+ var re5=/\bon (\d{1,2})(?:st|nd|rd|th)\b/i;
+ if(m=re5.exec(s)){d=new Date(b.getFullYear(),b.getMonth(),+m[1],12);if(d>b)d=new Date(b.getFullYear(),b.getMonth()-1,+m[1],12);return{d:ymd(d),s:s.replace(re5,' ')}}
+ return{d:base,s:s}}
+function parseAmt(s){var m,re=/(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(k|thousand|lakhs?|lacs?|crores?|cr)?\b/gi,c=[];
+ while(m=re.exec(s)){var v=parseFloat(m[1].replace(/,/g,''));if(!(v>0))continue;var u=(m[2]||'').toLowerCase();if(u=='k'||u=='thousand')v*=1000;else if(/^la/.test(u))v*=100000;else if(/^cr/.test(u))v*=10000000;c.push({v:Math.round(v*100)/100,i:m.index,len:m[0].length,cur:/₹|rs|inr/i.test(m[0].split(/\d/)[0])})}
+ if(!c.length)return null;return c.filter(function(x){return x.cur})[0]||c[0]}
+var VAL=[['Dining',/\b(food|restaurant|lunch|dinner|breakfast|snacks?|coffee|tea|cafe|swiggy|zomato|biryani|pizza|burger|dine|dining)\b/i],['Groceries',/\b(grocer(?:y|ies)|vegetables?|veggies|fruits?|milk|supermarket|bigbasket|blinkit|zepto|instamart|kirana|provisions?)\b/i],['Transport',/\b(petrol|diesel|fuel|uber|ola|rapido|auto|cab|taxi|metro|bus|train|fastag|toll|parking|transport)\b/i],['Utilities',/\b(electricity|power bill|water bill|wifi|broadband|internet|recharge|mobile bill|phone bill|gas cylinder|utilities|dth)\b/i],['Health & Insurance',/\b(doctor|hospital|medicines?|pharmacy|clinic|insurance|premium|health|dental)\b/i],['Shopping',/\b(shopping|amazon|flipkart|clothes|shirt|shoes|myntra|electronics)\b/i],['Leisure & Travel',/\b(movies?|trip|travel|hotel|netflix|holiday|flight|vacation|leisure|concert)\b/i],['Housing & EMI',/\b(rent|emi|loan|maintenance|mortgage|housing)\b/i],['Investments',/\b(sip|mutual fund|zerodha|stocks?|invested|investment)\b/i]];
+function reEsc(x){return x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
+function voiceCat(s,t){var nm=(t=='e'?CATS.map(function(c){return c[0]}).filter(function(x){return x!='Unsorted'}):INC.filter(function(x){return x!='Other'})).slice().sort(function(a,b){return b.length-a.length});
+ for(var i=0;i<nm.length;i++)if(new RegExp('(^|[^a-z])'+reEsc(nm[i])+'([^a-z]|$)','i').test(s))return nm[i];
+ if(t=='e'){for(var j=0;j<VAL.length;j++)if(VAL[j][1].test(s)&&CATS.some(function(c){return c[0]==VAL[j][0]}))return VAL[j][0];var c=cat(s,'e');return c=='Unsorted'?'':c}
+ return cat(s,'i')}
+function voiceType(s){if(/\b(spent|paid|pay|bought|purchased?|gave|sent|ordered|recharged|bill|cost)\b/i.test(s))return'e';if(/\b(received|got|earned|credited|salary|income|refund|bonus|cashback|interest|dividend)\b/i.test(s))return'i';return'e'}
+function vcap(x){return x.trim().replace(/(^|\s)[a-z]/g,function(c){return c.toUpperCase()})}
+function parseVoice(text,base){base=base||today();var raw=String(text||'').replace(/[\u2018\u2019]/g,"'").replace(/\s+/g,' ').trim();
+ function run(s){var dt=parseDate(s,base);return{dt:dt,am:parseAmt(dt.s)}}
+ var s=numWords(raw,false),r=run(s);if(!r.am){s=numWords(raw,true);r=run(s)}
+ if(!r.am)return{ok:false};var ds=r.dt.s,am=r.am,t=voiceType(raw),c=voiceCat(raw,t),rest=(ds.slice(0,am.i)+' '+ds.slice(am.i+am.len)).replace(/\s+/g,' '),wh='',pl='',m;
+ if(m=/\bwith\s+([a-z][a-z.'\- ]*?)(?=\s+(?:at|on|for|in|from|yesterday|today)\b|\s*$)/i.exec(rest)){wh=vcap(m[1]);rest=rest.replace(m[0],' ')}
+ if(m=/\b(?:at|in|from)\s+([a-z][a-z0-9&.'\- ]*?)(?=\s+(?:with|on|for|yesterday|today)\b|\s*$)/i.exec(rest)){pl=vcap(m[1]);rest=rest.replace(m[0],' ')}
+ rest=rest.replace(/\b(spent|paid|pay|bought|purchased?|gave|sent|ordered|received|got|earned|credited|rupees?|rs\.?|inr|for|on|of|to|a|an|the|my|me|i|just|in|at|and)\b/gi,' ').replace(/₹/g,' ').replace(/\s+/g,' ').trim();
+ return{ok:true,t:t,a:am.v,c:c,n:(rest?vcap(rest):(pl||c||'')).slice(0,60),d:r.dt.d,wh:wh,pl:pl}}
+window.__vp=parseVoice;
+var VP=null,REC=null;
+function vmsg(h){$('vcr').innerHTML=h}
+function vfmt(a){return a%1?'₹'+a.toLocaleString('en-IN',{minimumFractionDigits:2}):fmt(a)}
+function voiceGo(){var txt=$('vct').value.trim();if(!txt){vmsg('Say or type an entry first.');return}var p=parseVoice(txt);VP=null;
+ if(!p.ok){vmsg('I could not find an amount. Try "spent 450 on groceries at Big Bazaar yesterday".');return}
+ document.querySelector('.seg button[data-t="'+p.t+'"]').click();$('am').value=p.a;$('nt').value=p.n;$('dt').value=p.d;$('wh').value=p.wh;$('pl').value=p.pl;
+ var has=!!p.c&&[].some.call($('ct').options,function(o){return o.value==p.c});if(has)$('ct').value=p.c;VP=p;
+ vmsg(esc('Heard: "'+txt+'"')+'<br><b>'+(p.t=='e'?'Expense ':'Income ')+vfmt(p.a)+' · '+(has?esc(p.c):'category not clear')+' · '+p.d+(p.n?' · '+esc(p.n):'')+(p.pl?' · at '+esc(p.pl):'')+(p.wh?' · with '+esc(p.wh):'')+'</b><div class="tools" style="margin-top:8px">'+(has?'<button class="hbtn" id="vca" type="button">Add it</button>':'<span>Pick a category in the form below, then press Add.</span>')+'<button class="hbtn" id="vcc" type="button">Cancel</button></div>')}
+$('vcg').onclick=voiceGo;$('vct').addEventListener('keydown',function(e){if(e.key=='Enter'){e.preventDefault();voiceGo()}});
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#vca,#vcc');if(!b)return;if(b.id=='vca'){$('go').click();vmsg('');$('vct').value=''}else{['am','nt','wh','pl'].forEach(function(i){$(i).value=''});vmsg('')}});
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+$('vcm').onclick=function(){if(REC){try{REC.stop()}catch(e){}return}
+ if(!SR){vmsg('Voice capture is not available in this browser. Tap the microphone on your keyboard to dictate, or type.');$('vct').focus();return}
+ var r=new SR();REC=r;r.lang='en-IN';r.interimResults=false;r.maxAlternatives=1;$('vcm').textContent='● Listening';
+ r.onresult=function(e){$('vct').value=e.results[0][0].transcript;voiceGo()};
+ r.onerror=function(e){vmsg(/not-allowed|service-not-allowed/.test(e.error)?'The microphone or speech service is blocked here. Tap the microphone on your keyboard instead, or type.':'I could not hear that. Try again or type it.')};
+ r.onend=function(){REC=null;$('vcm').textContent='🎤'};
+ try{r.start()}catch(e){REC=null;$('vcm').textContent='🎤'}};
 function newDay(){var n=new Date(),k=n.getFullYear()+'-'+p2(n.getMonth()+1)+'-'+p2(n.getDate());if(k==today())return;var wasCur=M==today().slice(0,7);now=n;if(wasCur)M=today().slice(0,7);try{applyRec()}catch(e){}save();render()}
 document.addEventListener('visibilitychange',function(){if(!document.hidden)newDay()});setInterval(newDay,300000);
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-tf],[data-tn]');if(!b)return;var yes=b.dataset.tf,ids=(yes||b.dataset.tn).split(',').map(Number);if(yes){S.tx.forEach(function(t){if(ids.indexOf(t.id)>=0)t.c='Transfer'});toast('Marked as transfer. Not counted as spending or income.','ok')}else{S.ntf=(S.ntf||[]).concat(ids)}save();render()});
